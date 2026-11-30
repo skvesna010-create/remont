@@ -24,6 +24,14 @@
   function goal(n, once){ if (once && sent[n]) return; sent[n] = 1; try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', n); } catch(e){} try { TRK.ev('g', n); } catch(e){} }
   document.addEventListener('click', function(e){
     var a = e.target.closest && e.target.closest('[data-goal]'); if (a) goal(a.dataset.goal);
+    /* на компьютере ссылка «позвонить» никуда не звонит — показываем номер крупно и копируем его */
+    var t = e.target.closest && e.target.closest('a[href^="tel:"]');
+    if (t && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){ var num = t.getAttribute('href').slice(4);
+      try { navigator.clipboard && navigator.clipboard.writeText(num); } catch(x){}
+      var old = document.getElementById('telbox'); if (old) old.remove();
+      var b = document.createElement('div'); b.id = 'telbox'; b.setAttribute('style', 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#16191B;color:#fff;padding:16px 22px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);text-align:center;font-size:15px;max-width:92vw');
+      b.innerHTML = 'Позвоните нам: <b style="font-size:22px;display:block;margin:4px 0">' + esc(PHONE) + '</b><span style="opacity:.7;font-size:13px">номер скопирован' + (C.hours ? ' · ' + esc(C.hours) : '') + '</span>';
+      document.body.appendChild(b); setTimeout(function(){ b.remove(); }, 9000); }
   });
 
   /* заявка сразу в CRM Домилия Про (адрес задаётся в админке лендинга) */
