@@ -171,8 +171,9 @@
           var log = ls('dm_leads') || []; log.push({ t:Date.now(), p:d }); ls('dm_leads', log);
           try { sessionStorage.setItem('dm_last', JSON.stringify({ title:title, extra:extra ? extra() : null })); } catch(e3){}
           var gone = false, go = function(){ if (!gone){ gone = true; done(f, false); } };
-          try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', bot ? 'lp_bot_lead' : 'lead', {}, go); } catch(e5){}   /* заявку с признаками бота не засчитываем Директу как конверсию */
-          setTimeout(go, 1200);   /* цель «Заявка» успевает уйти в Метрику до перехода на «Спасибо» */
+          try { sessionStorage.setItem('dm_goal', bot ? 'bot' : 'wait'); } catch(e6){}
+          try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', bot ? 'lp_bot_lead' : 'lead', {}, function(){ try { sessionStorage.setItem('dm_goal', 'ok'); } catch(e7){} go(); }); } catch(e5){}   /* заявку с признаками бота не засчитываем Директу как конверсию */
+          setTimeout(go, 2500);   /* цель «Заявка» успевает уйти в Метрику до перехода на «Спасибо»; если нет — досылаем там */
         })
         .catch(function(er){ btn.disabled = false; msg.className = 'lf-msg'; msg.innerHTML = 'Не получилось отправить. Позвоните нам: <a href="' + TEL + '">' + esc(PHONE) + '</a>' + (/debug/.test(location.search) ? '<br><small>Причина: ' + esc(er && er.message || er) + '</small>' : ''); });
     });
@@ -382,6 +383,8 @@
   /* ---------- страница «Спасибо» ---------- */
   if (C.page === 'thanks'){
     goal('lp_thanks');
+    /* Метрика не подтвердила цель «Заявка» до перехода — досылаем один раз здесь */
+    try { if (sessionStorage.getItem('dm_goal') === 'wait'){ sessionStorage.setItem('dm_goal', 'ok'); setTimeout(function(){ try { window.ym && ym(C.ym, 'reachGoal', 'lead'); } catch(e){} }, 800); } } catch(e){}
     try {
       var last = JSON.parse(sessionStorage.getItem('dm_last') || 'null'), sum = $('#sum');
       if (last && last.extra && sum){
