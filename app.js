@@ -135,7 +135,7 @@
       '<input type="text" name="company_site" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       '<label class="cons"><input type="checkbox" name="consent" checked><span>Согласен на <a href="' + esc(C.consent) + '" target="_blank" rel="noopener">обработку персональных данных</a> и принимаю <a href="' + esc(C.privacy) + '" target="_blank" rel="noopener">политику конфиденциальности</a></span></label>' +
       '<button class="btn wide" type="submit">' + esc(btnText) + '</button><div class="lf-msg" role="status"></div>' +
-      '<div class="lf-alt">или позвоните: <a href="' + TEL + '" data-goal="lp_call">' + esc(PHONE) + '</a></div>';
+      '<div class="lf-safe">Без спама: один звонок или сообщение с расчётом в выбранный мессенджер. Номер никому не передаём.</div>' + '<div class="lf-alt">или позвоните: <a href="' + TEL + '" data-goal="lp_call">' + esc(PHONE) + '</a></div>';
     var ph = f.phone, msg = $('.lf-msg', f), btn = $('button[type=submit]', f);
     ph.addEventListener('focus', function(){ if (!ph.value) ph.value = '+7 '; goal('lp_form_focus', true); setTimeout(function(){ try { ph.scrollIntoView({ block:'center', behavior:'smooth' }); } catch(e){} }, 300); });
     ph.addEventListener('input', function(){
@@ -199,7 +199,7 @@
       WHEN ];
     var BATH = [
       { k:'btype', q:'Какой у вас санузел?', cls:'c2', o:[{ v:'sov', t:'Совмещённый', s:'ванна и туалет вместе', a:4.5 }, { v:'vann', t:'Отдельная ванная', a:3.5 }, { v:'both', t:'Ванная + туалет', s:'оба помещения', a:5.5 }, { v:'wc', t:'Только туалет', a:1.5 }] },
-      { k:'barea', q:'Примерная площадь?', hint:'точно измерим на замере', cls:'c2', o:[{ v:'s', t:'До 3 м²', a:2.5 }, { v:'m', t:'3–5 м²', a:4 }, { v:'l', t:'5–8 м²', a:6.5 }, { v:'xl', t:'Больше 8 м²', a:9 }] },
+      { k:'barea', q:'Какой по размеру?', hint:'на глаз, точно измерим на замере', cls:'c2', o:[{ v:'s', t:'Маленький', s:'до 3 м²', a:2.5 }, { v:'m', t:'Средний', s:'3–5 м²', a:4 }, { v:'l', t:'Большой', s:'5–8 м²', a:6.5 }, { v:'xl', t:'Очень большой', s:'больше 8 м²', a:9 }] },
       { k:'bwork', q:'Что нужно сделать?', o:[{ v:'full', t:'Под ключ', s:'демонтаж, трубы, гидроизоляция, плитка, сантехника' }, { v:'tile', t:'Плитка', s:'демонтаж старой и укладка новой' }, { v:'plumb', t:'Сантехника и трубы', s:'замена труб, установка сантехники' }] },
       { k:'bshow', q:'Ванна или душ?', cls:'c2', o:[{ v:'ванна', t:'Ванна' }, { v:'душевая из плитки', t:'Душевая из плитки', s:'с трапом, без поддона' }, { v:'душевая кабина', t:'Душевая кабина' }, { v:'пока не решили', t:'Пока не решили' }] },
       { k:'binst', q:'Подвесной унитаз (инсталляция) нужен?', cls:'c2', o:[{ v:'да', t:'Да' }, { v:'нет', t:'Нет, обычный' }, { v:'подскажите', t:'Посоветуйте' }] },
@@ -301,6 +301,12 @@
       });
     };
     $$('[data-kind]').forEach(function(a){ a.addEventListener('click', function(){ S.kind = a.dataset.kind; goal('lp_price_click'); }); });
+    /* первый вопрос на первом экране: нажал вариант — открылся квиз с уже выбранным ответом */
+    var Q1 = null;
+    var q1run = function(){ if (!Q1) return; var L = steps(), st = L[step]; if (!st || !$$('.opt', opt).length) return; var v = Q1.shift(); if (!v){ Q1 = null; return; }
+      var o = st.o.filter(function(x){ return x.v === v; })[0]; if (!o){ Q1 = null; return; } pick(st, o); if (!Q1.length) Q1 = null; };
+    var ask0 = ask; ask = function(){ ask0(); if (Q1) var t = setInterval(function(){ if ($$('.opt', opt).length){ clearInterval(t); q1run(); } else if (!Q1) clearInterval(t); }, 120); };
+    $$('[data-q1]').forEach(function(b){ b.addEventListener('click', function(){ var L = b.dataset.q1.split(':'); Q1 = L; if (!started){ started = true; goal('lp_quiz_start'); } openApp(); if (!isApp){ box.scrollIntoView({ behavior:'smooth', block:'start' }); } if ($$('.opt', opt).length && !busy) q1run(); }); });
     var BATHLP = /[?&]kv=bath\b/.test(location.search) || C.page === 'bath';   /* реклама «ремонт ванной» сразу ведёт в ветку санузла */
     if (BATHLP){ S.obj = 'bath'; step = 1; }
     say('Здравствуйте! Я ' + esc(MGR) + ', менеджер Домилии');
