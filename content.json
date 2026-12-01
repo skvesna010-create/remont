@@ -677,7 +677,11 @@
     "rating": "",
     "count": "",
     "yandex": "",
+    "yandexRating": "",
+    "yandexCount": "",
     "gis": "",
+    "gisRating": "",
+    "gisCount": "",
     "items": [
       {
         "name": "Елена К.",

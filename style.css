@@ -580,3 +580,10 @@ body.ms .qz.app{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width
 .ms-q1 .ms-q1n{margin:10px 0 0;font-size:13px;color:#6b7471}
 .lf-safe{font-size:13px;color:#6b7471;margin:8px 0 2px;line-height:1.4}
 @media (max-width:760px){.ms-hero h1{font-size:25px;margin-bottom:14px}.ms-q1{padding:14px}.ms-q1o button{font-size:14.5px;padding:12px 10px}}
+/* значки Яндекс Карт и 2ГИС — только с настоящим рейтингом */
+.ms-bds{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.ms-bd{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:#fff;border:1px solid #DCE3E0;text-decoration:none;color:#141618}
+.ms-bdl{font-size:13px;font-weight:700;padding-right:10px;border-right:1px solid #E3E8E6}.ms-bd.ya .ms-bdl{color:#FC3F1D}.ms-bd.gis .ms-bdl{color:#19AA1E}
+.ms-bdr{display:flex;align-items:center;gap:6px}.ms-bdr b{font-size:16px}.ms-bdr small{font-size:12px;color:#6b7471}
+.ms-st{color:#FFB800;letter-spacing:1px;font-size:15px}.ms-st i{color:#D9DEDC;font-style:normal}
+.ms-rv .ms-st{display:block;margin-bottom:6px}.ms-rvl{display:inline-block;margin-top:8px;font-size:13px;color:var(--g)}
