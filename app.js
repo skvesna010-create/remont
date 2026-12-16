@@ -320,14 +320,14 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
     };
     var result = function(){
       goal('lp_quiz_done');
-      var p = price(), how = 'Звонок', bathOnly = S.obj === 'bath', gift = !bathOnly && (S.kind === 'design' || S.kind === 'cap'), giftT = gift ? (Q.giftText || '') : (Q.giftAll || '');
+      var p = price(), how = 'Звонок', bathOnly = S.obj === 'bath', gift = !bathOnly && (S.kind === 'design' || S.kind === 'cap'), giftT = bathOnly ? '' : gift ? (Q.giftText || '') : (Q.giftAll || '');
       stepT.textContent = 'Последний шаг'; bar.style.width = '94%';
       var flat = S.flat === 'old' ? 'вторичка' : 'новостройка', room = (Q.rooms[+S.rooms] || {}).t || '', bt = (BATH[0].o.filter(function(x){ return x.v === S.btype; })[0] || {}).t || '', bw = (BATH[2].o.filter(function(x){ return x.v === S.bwork; })[0] || {}).t || '';
       var line = bathOnly ? 'Санузел: ' + bt.toLowerCase() + ' · ' + bw.toLowerCase() + ' · ' + S.bshow : 'Ремонт: ' + (KIND[S.kind] || '').toLowerCase() + ' · ' + room.toLowerCase() + ' · ' + flat + (S.bath === 'yes' ? ' · с санузлом' : '');
       say('<b>Расчёт готов ✓</b><small>' + esc(line) + '</small>');
       typing(650, function(){
         say(p ? 'Куда отправить стоимость и подробную смету? Оставьте номер — покажу цену сразу, а смету пришлю удобным способом.' : 'Такие работы считаю по фото и размерам — оставьте номер, пришлю стоимость в течение часа в рабочее время.');
-        opt.innerHTML = '<div class="qz-how">' + ['Звонок', 'MAX', 'SMS', 'WhatsApp'].map(function(c, i){ return '<button type="button" class="' + (i ? '' : 'on') + '">' + c + '</button>'; }).join('') + '</div>' + (giftT ? '<div class="qz-gift">' + esc(giftT) + '</div>' : '');
+        opt.innerHTML = '<div class="qz-how">' + ['Звонок', 'MAX', 'WhatsApp'].map(function(c, i){ return '<button type="button" class="' + (i ? '' : 'on') + '">' + c + '</button>'; }).join('') + '</div>' + (giftT ? '<div class="qz-gift">' + esc(giftT) + '</div>' : '');
         $$('.qz-how button', opt).forEach(function(b){ b.onclick = function(){ how = b.textContent; $$('.qz-how button', opt).forEach(function(x){ x.classList.toggle('on', x === b); }); }; });
         opt.appendChild(form(p ? (Q.btn || 'Узнать стоимость') : 'Получить расчёт', '', bathOnly ? 'Расчёт санузла (квиз)' : 'Расчёт стоимости (квиз)', function(){
           var d = bathOnly ? { 'Что ремонтируем':'только санузел', 'Санузел':bt, 'Площадь':S.barea + ' м² (примерно)', 'Работы':bw, 'Ванна или душ':S.bshow, 'Инсталляция':S.binst } : { 'Квартира':flat, 'Комнаты':room + ' (~' + S.area + ' м²)', 'Ремонт':KIND[S.kind], 'Санузел':S.bath === 'yes' ? 'да' : 'нет' };
