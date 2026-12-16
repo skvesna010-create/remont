@@ -320,7 +320,7 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
     };
     var result = function(){
       goal('lp_quiz_done');
-      var p = price(), how = 'Звонок', bathOnly = S.obj === 'bath', gift = !bathOnly && (S.kind === 'design' || S.kind === 'cap'), giftT = bathOnly ? '' : gift ? (Q.giftText || '') : (Q.giftAll || '');
+      var p = price(), how = 'Звонок', bathOnly = S.obj === 'bath', gift = !bathOnly && (S.kind === 'design' || S.kind === 'cap'), giftT = bathOnly ? (Q.giftBath || '') : gift ? (Q.giftText || '') : (Q.giftAll || '');
       stepT.textContent = 'Последний шаг'; bar.style.width = '94%';
       var flat = S.flat === 'old' ? 'вторичка' : 'новостройка', room = (Q.rooms[+S.rooms] || {}).t || '', bt = (BATH[0].o.filter(function(x){ return x.v === S.btype; })[0] || {}).t || '', bw = (BATH[2].o.filter(function(x){ return x.v === S.bwork; })[0] || {}).t || '';
       var line = bathOnly ? 'Санузел: ' + bt.toLowerCase() + ' · ' + bw.toLowerCase() + ' · ' + S.bshow : 'Ремонт: ' + (KIND[S.kind] || '').toLowerCase() + ' · ' + room.toLowerCase() + ' · ' + flat + (S.bath === 'yes' ? ' · с санузлом' : '');
