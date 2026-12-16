@@ -377,7 +377,17 @@
       footer(C) + cookie(C) + config(C, '404') + '</body>\n</html>\n';
   }
 
-  var LPT = { page:page, pageB:pageB, pageC:pageC, pageM:pageM, pageS:pageS, pageBath:pageBath, quizPage:quizPage, thanks:thanks, notFound:notFound, esc:esc, money:money, ICONS:Object.keys(ICONS) };
+  /* ---------- лендинг-квиз: квиз-чат на первом экране, ниже — работы, дизайн-проект, контроль, отзывы, кнопка к квизу ---------- */
+  function pageQ(C){
+    var q = quizPage(C).replace('noindex:true', ''), S = pageS(C), a = S.indexOf('<section class="ms-s '), b = S.indexOf('<section class="ms-fin"');
+    var mid = a > -1 && b > a ? S.slice(a, b) : '';
+    var fin = '<section class="ms-fin" id="calc-s"><div class="w ms-fg"><div><h2>Узнайте стоимость своего ремонта за минуту</h2><p>Цена фиксируется в договоре. Оплата по факту выполненных работ. Гарантия 3 года.</p></div>' +
+      '<div class="ms-fb"><a class="btn big" href="#calc" data-goal="lp_cta_matrix" onclick="var c=document.getElementById(\'calc\');if(c){c.scrollIntoView({behavior:\'smooth\',block:\'start\'});return false}">Рассчитать стоимость</a><small>5 вопросов — меньше минуты. Бесплатно.</small></div></div></section>\n';
+    var bar = '<a class="mm-cta ms-mcta" id="msCta" href="#calc" data-goal="lp_cta_bar">Рассчитать стоимость</a><script>(function(){var b=document.getElementById("msCta"),c=document.getElementById("calc"),f=function(){var r=c?c.getBoundingClientRect():null;b.classList.toggle("on",!!r&&r.bottom<0)};addEventListener("scroll",f,{passive:true});f();b.onclick=function(e){if(c){e.preventDefault();c.scrollIntoView({behavior:"smooth",block:"start"})}}})()</script>\n';
+    return q.replace('</main>\n', '</main>\n<div class="kv-more ms">' + mid + fin + '</div>\n' + footer(C) + bar);
+  }
+
+  var LPT = { page:page, pageQ:pageQ, pageB:pageB, pageC:pageC, pageM:pageM, pageS:pageS, pageBath:pageBath, quizPage:quizPage, thanks:thanks, notFound:notFound, esc:esc, money:money, ICONS:Object.keys(ICONS) };
   root.LPT = LPT;
   if (typeof module !== 'undefined' && module.exports) module.exports = LPT;
 })(typeof window !== 'undefined' ? window : this);

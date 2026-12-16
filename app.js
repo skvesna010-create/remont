@@ -1,3 +1,35 @@
+/* подпись заявки и капча «Я не робот» — как на domilia.ru (сервер без них помечает заявку «Бот?» и не присылает уведомление) */
+window.SM = window.SM || {}; if (!window.SM.captcha) window.SM.captcha = 'ysc1_ZfWJ3VHiWg9C9ineSJ2zQg5F0SezUncxTKVlcBod7870f819';
+/* защита конверсий от ботов: живые действия, время заполнения, ловушка; цели phone и lead — один раз за визит */
+window.dmG = window.dmG || (function(){ var H = { t0:Date.now(), n:0 };
+  ['pointerdown','keydown','touchstart','wheel'].forEach(function(ev){ document.addEventListener(ev, function(e){ if (e.isTrusted) H.n++; }, { passive:true, capture:true }); });
+  document.addEventListener('focusin', function(e){ var f = e.target && e.target.form; if (f && !f.dataset.t0) f.dataset.t0 = String(Date.now()); }, true);
+  function bot(f){ if (f && f.dataset.t0) H.ft = +f.dataset.t0; if (navigator.webdriver) return 'webdriver'; if (H.n < 2) return 'noact';
+    if (f){ var hp = f.querySelector('input[name=_honey], input[name=website]'); if (hp && hp.value) return 'honey'; var t = +(f.dataset.t0 || 0); if (!t || Date.now() - t < 2500) return 'fast'; } return ''; }
+  function once(k){ try { if (sessionStorage.getItem('dm_g_' + k)) return false; sessionStorage.setItem('dm_g_' + k, '1'); } catch(e){} return true; }
+  function ok(e){ return !!(e && e.isTrusted) && !navigator.webdriver && H.n >= 1; }
+  function thanks(){ try { sessionStorage.setItem('dm_lead_ok', String(Date.now())); } catch(e){} }
+  /* подпись заявки для сервера (api/src/leadsig.js): FNV-1a от телефона и времени начала заполнения */
+  function sign(phone){ var t = H.ft || H.t0, str = String(phone || '').replace(/\D/g, '') + '|' + t + '|dm26', h = 0x811c9dc5; for (var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return { _t:String(t), _n:String(H.n), _k:h.toString(36), _cap:String(window.__dmTk || '') }; }
+  return { bot:bot, once:once, ok:ok, thanks:thanks, sign:sign }; })();
+window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha, st = 0, q = [];
+  /* Яндекс SmartCaptcha, видимая: при отправке формы — окно «Я не робот». token(): null — капча не настроена, '' — окно закрыто, 'x' — скрипт не загрузился, иначе токен */
+  function load(){ if (!key || st) return; st = 1;
+    window.dmCapOnload = function(){ st = 2; var w = q; q = []; w.forEach(function(f){ f(); }); };
+    var s = document.createElement('script'); s.src = 'https://smartcaptcha.cloud.yandex.ru/captcha.js?render=onload&onload=dmCapOnload'; s.defer = true; s.onerror = function(){ st = 3; var w = q; q = []; w.forEach(function(f){ f(); }); }; document.head.appendChild(s); }
+  document.addEventListener('focusin', function(e){ if (e.target && e.target.form) load(); }, true);
+  function ask(res){ var ov = document.createElement('div'), fin = false;
+    ov.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:16px');
+    ov.innerHTML = '<div style="background:#fff;color:#1b1f27;border-radius:14px;padding:22px 22px 18px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif"><div style="font-weight:700;font-size:17px;margin-bottom:6px">Последний шаг</div><div style="margin-bottom:14px;color:#555">Подтвердите, что вы не робот, — и заявка уйдёт.</div><div class="dm-capbox" style="min-height:100px"></div><button type="button" style="margin-top:10px;background:none;border:0;color:#777;cursor:pointer;font:inherit;padding:4px 0">Отмена</button></div>';
+    document.body.appendChild(ov);
+    function end(t){ if (fin) return; fin = true; try { ov.remove(); } catch(e){} res(t); }
+    var cx = function(){ try { window.dmT && dmT.ev('g', 'lp_cap_cancel'); } catch(e){} end(''); };
+    ov.querySelector('button').onclick = cx;
+    ov.addEventListener('click', function(e){ if (e.target === ov) cx(); });
+    try { window.smartCaptcha.render(ov.querySelector('.dm-capbox'), { sitekey:key, hl:'ru', callback:function(t){ setTimeout(function(){ end(t || ''); }, 300); } }); } catch(e){ end('x'); } }
+  function token(){ if (!key) return Promise.resolve(null); load();
+    return new Promise(function(res){ var go = function(){ if (st === 2) ask(res); else res('x'); }; if (st === 2 || st === 3) go(); else { q.push(go); setTimeout(function(){ if (st !== 2 && st !== 3){ var i = q.indexOf(go); if (i >= 0){ q.splice(i, 1); res('x'); } } }, 8000); } }); }
+  return { token:token }; })();
 /* Домилия — скрипт лендинга: калькулятор, заявки с защитой от ботов, цели Метрики, cookie, окно объекта. */
 (function(){
   'use strict';
@@ -41,8 +73,11 @@
     try { var u = JSON.parse(sessionStorage.getItem('dm_utm') || '{}'); Object.keys(u).forEach(function(k){ if (!b[k]) b[k] = u[k]; }); } catch(e){}
     b.comment = com.join('\n'); var fd = new URLSearchParams(); Object.keys(b).forEach(function(k){ if (b[k] != null && b[k] !== '') fd.append(k, b[k]); });
     /* простая отправка формы: без лишних проверок браузера, не зависит от настроек CORS */
-    var req = fetch(url, { method:'POST', mode:'no-cors', body:fd, keepalive:true }).then(function(){ return true; }).catch(function(){ return false; });
-    return Promise.race([req, new Promise(function(res){ setTimeout(function(){ res(false); }, 5000); })]); }
+    return dmCap.token().then(function(tk){
+      if (tk === '') return 'cancel';   /* закрыли окно «Я не робот» */
+      window.__dmTk = tk || ''; var sg = dmG.sign(b.phone); Object.keys(sg).forEach(function(k){ fd.append(k, sg[k]); });
+      var req = fetch(url, { method:'POST', mode:'no-cors', body:fd, keepalive:true }).then(function(){ return true; }).catch(function(){ return false; });
+      return Promise.race([req, new Promise(function(res){ setTimeout(function(){ res(false); }, 5000); })]); }); }
 
   /* метки рекламы: запоминаем на время визита и отправляем с заявкой */
   var UTM = {};
@@ -164,7 +199,7 @@
       var crm = toCRM(C.crm, data);
       var mail = C.to ? Promise.race([fetch('https://formsubmit.co/ajax/' + encodeURIComponent(C.to), { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' }, body:JSON.stringify(data), keepalive:true }).then(function(r){ return r.json(); }).catch(function(){ return {}; }), new Promise(function(res){ setTimeout(function(){ res({}); }, 10000); })]) : Promise.resolve({});
       /* CRM приняла — сразу благодарим; почта (запасной канал) досылается в фоне */
-      crm.then(function(okC){ return okC ? { j:{ success:'true' }, okC:true } : mail.then(function(j){ return { j:j, okC:false }; }); })
+      crm.then(function(okC){ if (okC === 'cancel'){ btn.disabled = false; msg.className = 'lf-msg'; msg.textContent = 'Подтвердите, что вы не робот, — и заявка уйдёт.'; throw 'cancel'; } return okC ? { j:{ success:'true' }, okC:true } : mail.then(function(j){ return { j:j, okC:false }; }); })
         .then(function(x){ var j = x.j;
           if (String(j.success) !== 'true' && !x.okC){ try { console.warn('FormSubmit:', j.message); } catch(e4){} throw (j && j.message) || 'нет ответа'; }
           TRK.ev('L', title); TRK.now();
@@ -172,10 +207,11 @@
           try { sessionStorage.setItem('dm_last', JSON.stringify({ title:title, extra:extra ? extra() : null })); } catch(e3){}
           var gone = false, go = function(){ if (!gone){ gone = true; done(f, false); } };
           try { sessionStorage.setItem('dm_goal', bot ? 'bot' : 'wait'); } catch(e6){}
+          try { if (C.ym && window.ym && !bot) ym(C.ym, 'reachGoal', 'spasibo'); } catch(e8){}   /* та же цель, что на domilia.ru — по ней учится Директ */
           try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', bot ? 'lp_bot_lead' : 'lead', {}, function(){ try { sessionStorage.setItem('dm_goal', 'ok'); } catch(e7){} go(); }); } catch(e5){}   /* заявку с признаками бота не засчитываем Директу как конверсию */
           setTimeout(go, 2500);   /* цель «Заявка» успевает уйти в Метрику до перехода на «Спасибо»; если нет — досылаем там */
         })
-        .catch(function(er){ btn.disabled = false; msg.className = 'lf-msg'; msg.innerHTML = 'Не получилось отправить. Позвоните нам: <a href="' + TEL + '">' + esc(PHONE) + '</a>' + (/debug/.test(location.search) ? '<br><small>Причина: ' + esc(er && er.message || er) + '</small>' : ''); });
+        .catch(function(er){ btn.disabled = false; if (er === 'cancel') return; msg.className = 'lf-msg'; msg.innerHTML = 'Не получилось отправить. Позвоните нам: <a href="' + TEL + '">' + esc(PHONE) + '</a>' + (/debug/.test(location.search) ? '<br><small>Причина: ' + esc(er && er.message || er) + '</small>' : ''); });
     });
     return f;
   }

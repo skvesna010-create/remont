@@ -1,7 +1,7 @@
 /* Сборка страниц из content.json: node build.js */
 const fs = require('fs'), T = require('./tpl.js');
 const C = JSON.parse(fs.readFileSync(__dirname + '/content.json', 'utf8'));
-fs.writeFileSync(__dirname + '/index.html', T.pageS(C));
+fs.writeFileSync(__dirname + '/index.html', T.pageQ(C));   /* лендинг-квиз: квиз-чат на первом экране */
 fs.mkdirSync(__dirname + '/s', { recursive:true });
 fs.writeFileSync(__dirname + '/s/index.html', T.pageS(C).replace('<head>', '<head><meta name="robots" content="noindex">'));
 fs.mkdirSync(__dirname + '/m', { recursive:true });
