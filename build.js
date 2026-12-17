@@ -17,6 +17,7 @@ fs.mkdirSync(__dirname + '/kviz', { recursive:true });
 fs.writeFileSync(__dirname + '/kviz/index.html', T.quizPage(C));
 fs.mkdirSync(__dirname + '/potolki', { recursive:true });
 fs.writeFileSync(__dirname + '/potolki/index.html', T.pagePot(C));
+require('child_process').execFileSync(process.execPath, [__dirname + '/potolki-page.js', '--remont'], { stdio:'inherit' });   /* полная страница потолков (та же, что на potolki.domilia.ru) */
 fs.mkdirSync(__dirname + '/vannaya', { recursive:true });
 fs.writeFileSync(__dirname + '/vannaya/index.html', T.pageS(C, true));
 fs.mkdirSync(__dirname + '/vannaya-old', { recursive:true });
