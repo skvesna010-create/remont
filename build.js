@@ -15,6 +15,8 @@ fs.mkdirSync(__dirname + '/v2', { recursive:true });
 fs.writeFileSync(__dirname + '/v2/index.html', T.pageB(C));
 fs.mkdirSync(__dirname + '/kviz', { recursive:true });
 fs.writeFileSync(__dirname + '/kviz/index.html', T.quizPage(C));
+fs.mkdirSync(__dirname + '/potolki', { recursive:true });
+fs.writeFileSync(__dirname + '/potolki/index.html', T.pagePot(C));
 fs.mkdirSync(__dirname + '/vannaya', { recursive:true });
 fs.writeFileSync(__dirname + '/vannaya/index.html', T.pageS(C, true));
 fs.mkdirSync(__dirname + '/vannaya-old', { recursive:true });

@@ -240,11 +240,20 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
       { k:'bshow', q:'Ванна или душ?', cls:'c2', o:[{ v:'ванна', t:'Ванна' }, { v:'душевая из плитки', t:'Душевая из плитки', s:'с трапом, без поддона' }, { v:'душевая кабина', t:'Душевая кабина' }, { v:'пока не решили', t:'Пока не решили' }] },
       { k:'binst', q:'Подвесной унитаз (инсталляция) нужен?', cls:'c2', o:[{ v:'да', t:'Да' }, { v:'нет', t:'Нет, обычный' }, { v:'подскажите', t:'Посоветуйте' }] },
       WHEN ];
-    var steps = function(){ return [QOBJ].concat(S.obj === 'bath' ? BATH : S.obj === 'flat' ? FLAT : []); };
-    var total = function(){ return S.obj === 'bath' ? BATH.length + 1 : S.obj === 'flat' ? FLAT.length + 1 : 6; };
+    /* натяжные потолки — отдельная страница /potolki/ */
+    var CEIL = [
+      { k:'croom', q:'Где нужен натяжной потолок?', cls:'c2', o:[{ v:'flat', t:'Во всей квартире' }, { v:'room', t:'В одной-двух комнатах' }, { v:'kitchen', t:'На кухне' }, { v:'bath', t:'В ванной или санузле' }] },
+      { k:'carea', q:'Какая площадь потолков?', hint:'примерно, точно измерим на замере', cls:'c2', o:[{ v:'s', t:'До 15 м²', a:12 }, { v:'m', t:'15–30 м²', a:22 }, { v:'l', t:'30–60 м²', a:45 }, { v:'xl', t:'Больше 60 м²', a:75 }] },
+      { k:'ctype', q:'Какой потолок хотите?', o:[{ v:'std', t:'Матовый, глянцевый или сатин', s:'классический ровный потолок' }, { v:'float', t:'Парящий или с теневым профилем', s:'зазор и подсветка по периметру' }, { v:'lines', t:'Со световыми линиями или треками' }, { v:'multi', t:'Многоуровневый или с фотопечатью' }, { v:'help', t:'Пока не знаю — посоветуйте' }] },
+      { k:'clight', q:'Какой свет нужен?', cls:'c2', o:[{ v:'точечные светильники', t:'Точечные светильники' }, { v:'люстра', t:'Люстра' }, { v:'световые линии или треки', t:'Линии или треки' }, { v:'посоветуйте', t:'Посоветуйте' }] },
+      WHEN ];
+    if (C.page === 'ceil') S.obj = 'ceil';
+    var steps = function(){ return S.obj === 'ceil' ? CEIL : [QOBJ].concat(S.obj === 'bath' ? BATH : S.obj === 'flat' ? FLAT : []); };
+    var total = function(){ return S.obj === 'ceil' ? CEIL.length : S.obj === 'bath' ? BATH.length + 1 : S.obj === 'flat' ? FLAT.length + 1 : 6; };
     var bar = $('#qzBar'), stepT = $('#qzStep');
     var price = function(){
       var sp = Q.spread || [.9, 1.12];
+      if (S.obj === 'ceil'){ if (S.ctype !== 'std') return null; var wc = (+Q.ceilRate || 600) * (S.cA || 20); return { lo:wc, hi:wc * 1.3, weeks:1 }; }
       if (S.obj === 'bath'){
         if (S.bwork !== 'full') return null;
         var ar = S.barea ? S.barea : 4, w = (+Q.bathRate || 43000) * ar; if (ar >= 3) w = Math.max(w, +Q.bathMin || 0);
@@ -279,6 +288,8 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
       kind:{ cap:'Под ключ — самый частый выбор: всё сделаем сами, от черновых работ до уборки.', design:'По дизайн-проекту — красиво получится. Дизайн-проект при таком ремонте в подарок' },
       bath:{ yes:'Хорошо, санузел тоже возьмём — с гидроизоляцией и гарантией.', no:'Понял, только комнаты.' },
       bwork:{ full:'Под ключ — правильно: гидроизоляция и трубы меняем сразу, чтобы потом не переделывать.', tile:'Понял, плитка.', plumb:'Понял, сантехника и трубы.' },
+      croom:{ flat:'Отлично, сделаем всю квартиру за один выезд.', bath:'В ванной ставим влагостойкое полотно — не боится пара и протечек сверху.' },
+      ctype:{ 'float':'Парящий — красиво смотрится, особенно с подсветкой.', lines:'Световые линии — современно, свет ровный по всей комнате.', help:'Хорошо, замерщик привезёт образцы и подскажет.' },
       bshow:{ 'душевая из плитки':'Душевая из плитки — красиво и удобно, делаем с правильным уклоном к трапу.' }
     };
     var opts = function(st){
@@ -307,7 +318,7 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
       if (!started){ started = true; goal('lp_quiz_start'); }
       if (MOB()) openApp();
       TRK.ev('q', step + '|' + st.k + '|' + o.t);
-      S[st.k] = o.v; if (st.k === 'rooms') S.area = o.a; if (st.k === 'btype' && o.v === 'wc') S.barea = 1.5; if (st.k === 'barea') S.barea = S.btype === 'wc' ? Math.min(o.a, 2.5) : o.a;
+      S[st.k] = o.v; if (st.k === 'rooms') S.area = o.a; if (st.k === 'carea') S.cA = o.a; if (st.k === 'btype' && o.v === 'wc') S.barea = 1.5; if (st.k === 'barea') S.barea = S.btype === 'wc' ? Math.min(o.a, 2.5) : o.a;
       opt.innerHTML = ''; say(esc(o.t), 'u');
       var r = (REACT[st.k] || {})[o.v] || (st.k === 'rooms' ? 'Понял, ' + o.t.toLowerCase() + '.' : st.k === 'when' ? 'Записал.' : '');
       step++;
@@ -318,8 +329,23 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
       stepT.textContent = 'Считаем…'; bar.style.width = '88%';
       typing(400, function(){ say('Секунду, считаю стоимость…'); typing(1400, result); });
     };
+    var resultCeil = function(){
+      var p = price(), how = 'Звонок', ct = (CEIL[2].o.filter(function(x){ return x.v === S.ctype; })[0] || {}).t || '', cr = (CEIL[0].o.filter(function(x){ return x.v === S.croom; })[0] || {}).t || '', ca = (CEIL[1].o.filter(function(x){ return x.v === S.carea; })[0] || {}).t || '';
+      stepT.textContent = 'Последний шаг'; bar.style.width = '94%';
+      say('<b>Расчёт готов ✓</b><small>' + esc('Потолок: ' + ct.toLowerCase() + ' · ' + ca + ' · ' + cr.toLowerCase()) + '</small>');
+      typing(650, function(){
+        say('Куда отправить стоимость? Оставьте номер — назову цену и запишу на бесплатный замер: замерщик приедет с образцами полотен.');
+        opt.innerHTML = '<div class="qz-how">' + ['Звонок', 'MAX', 'WhatsApp'].map(function(c, i){ return '<button type="button" class="' + (i ? '' : 'on') + '">' + c + '</button>'; }).join('') + '</div>' + (Q.giftCeil ? '<div class="qz-gift">' + esc(Q.giftCeil) + '</div>' : '');
+        $$('.qz-how button', opt).forEach(function(b){ b.onclick = function(){ how = b.textContent; $$('.qz-how button', opt).forEach(function(x){ x.classList.toggle('on', x === b); }); }; });
+        opt.appendChild(form('Узнать стоимость', '', 'Натяжные потолки (квиз)', function(){
+          return { 'Услуга':'натяжные потолки', 'Где':cr, 'Площадь':ca, 'Потолок':ct, 'Свет':S.clight, 'Когда начать':S.when, 'Как связаться':how, 'Расчёт':p ? money(p.lo) + ' – ' + money(p.hi) + ' ₽ (без светильников)' : 'посчитаем на замере' };
+        }));
+        scroll(); var ph = $('input[type=tel]', opt); if (ph && innerWidth > 980) ph.focus();
+      });
+    };
     var result = function(){
       goal('lp_quiz_done');
+      if (S.obj === 'ceil') return resultCeil();
       var p = price(), how = 'Звонок', bathOnly = S.obj === 'bath', gift = !bathOnly && (S.kind === 'design' || S.kind === 'cap'), giftT = bathOnly ? (Q.giftBath || '') : gift ? (Q.giftText || '') : (Q.giftAll || '');
       stepT.textContent = 'Последний шаг'; bar.style.width = '94%';
       var flat = S.flat === 'old' ? 'вторичка' : 'новостройка', room = (Q.rooms[+S.rooms] || {}).t || '', bt = (BATH[0].o.filter(function(x){ return x.v === S.btype; })[0] || {}).t || '', bw = (BATH[2].o.filter(function(x){ return x.v === S.bwork; })[0] || {}).t || '';
@@ -346,7 +372,7 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
     var BATHLP = /[?&]kv=bath\b/.test(location.search) || C.page === 'bath';   /* реклама «ремонт ванной» сразу ведёт в ветку санузла */
     if (BATHLP){ S.obj = 'bath'; step = 1; }
     say('Здравствуйте! Я ' + esc(MGR) + ', менеджер Домилии');
-    setTimeout(function(){ typing(500, function(){ say(BATHLP ? 'Посчитаю стоимость ремонта ванной или санузла — несколько коротких вопросов, займёт минуту.' : 'Посчитаю стоимость ремонта — несколько коротких вопросов, займёт минуту.'); ask(); }); }, 250);
+    setTimeout(function(){ typing(500, function(){ say(S.obj === 'ceil' ? 'Посчитаю стоимость натяжного потолка — 5 коротких вопросов, займёт минуту.' : BATHLP ? 'Посчитаю стоимость ремонта ванной или санузла — несколько коротких вопросов, займёт минуту.' : 'Посчитаю стоимость ремонта — несколько коротких вопросов, займёт минуту.'); ask(); }); }, 250);
   }
 
   /* ---------- вариант C: формы по data-lf и открытый калькулятор ---------- */

@@ -323,6 +323,19 @@
       '  </div>\n</main>\n' + cookie(C) + config(C, 'kviz') + '</body>\n</html>\n';
   }
 
+  /* ---------- натяжные потолки: квиз на первом экране (/potolki/) ---------- */
+  function pagePot(C){
+    var H = C.hero || {}, P = C.ceil || {}, s = C.settings || {};
+    var q1 = '<div class="qz-q">Где нужен натяжной потолок?</div><div class="opts c2"><button type="button" class="opt"><span>Во всей квартире</span></button><button type="button" class="opt"><span>В одной-двух комнатах</span></button><button type="button" class="opt"><span>На кухне</span></button><button type="button" class="opt"><span>В ванной или санузле</span></button></div>';
+    return head(C, { title:P.seoTitle || 'Натяжные потолки в Екатеринбурге от 600 ₽/м² под ключ — Домилия', desc:P.seoDesc || '', noindex:true, canonical:'https://remont.domilia.ru/potolki/' }) + '<body class="kv">\n' + header(C, false) +
+      '<main class="kv-m">\n  <div class="kv-bg" aria-hidden="true" style="background-image:url(' + img(P.bg || H.bg) + ')"></div>\n  <div class="w kv-w">\n' +
+      '    <h1>' + esc(P.title || 'Натяжные потолки') + ' <em>' + esc(P.accent || 'от 600 ₽/м²') + '</em></h1>\n    <p class="kv-sub">' + esc(P.sub || '') + '</p>\n' +
+      '    <div class="qz kv-qz" id="calc" aria-live="polite">\n      <div class="qz-h"><b>' + esc(P.quizTitle || 'Расчёт натяжного потолка') + '</b><span id="qzStep">Вопрос 1 из 5</span></div>\n      <div class="qz-bar"><i id="qzBar"></i></div>\n' +
+      '      <div class="qz-b" id="qzBody">' + q1 + '<noscript><p>Чтобы рассчитать стоимость, позвоните: <a href="' + tel(s.phone) + '">' + esc(s.phone) + '</a></p></noscript></div>\n' + qzCt(C) + '    </div>\n' +
+      ((P.facts || []).length ? '    <div class="kv-f">' + P.facts.map(function(f){ return '<span><b>' + esc(f.b) + '</b> ' + esc(f.t) + '</span>'; }).join('') + '</div>\n' : '') +
+      '  </div>\n</main>\n' + footer(C) + cookie(C) + config(C, 'ceil') + '</body>\n</html>\n';
+  }
+
   /* ---------- вариант B: видео → квиз → объекты → видео целиком → шаги → заявка ---------- */
   function pageB(C){
     var H = C.hero || {}, Q = C.quiz || {}, s = C.settings || {};
@@ -387,7 +400,7 @@
     return q.replace('</main>\n', '</main>\n<div class="kv-more ms">' + mid + fin + '</div>\n' + footer(C) + bar);
   }
 
-  var LPT = { page:page, pageQ:pageQ, pageB:pageB, pageC:pageC, pageM:pageM, pageS:pageS, pageBath:pageBath, quizPage:quizPage, thanks:thanks, notFound:notFound, esc:esc, money:money, ICONS:Object.keys(ICONS) };
+  var LPT = { page:page, pageQ:pageQ, pagePot:pagePot, pageB:pageB, pageC:pageC, pageM:pageM, pageS:pageS, pageBath:pageBath, quizPage:quizPage, thanks:thanks, notFound:notFound, esc:esc, money:money, ICONS:Object.keys(ICONS) };
   root.LPT = LPT;
   if (typeof module !== 'undefined' && module.exports) module.exports = LPT;
 })(typeof window !== 'undefined' ? window : this);
