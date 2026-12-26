@@ -1,17 +1,39 @@
 /* подпись заявки и капча «Я не робот» — как на domilia.ru (сервер без них помечает заявку «Бот?» и не присылает уведомление) */
 window.SM = window.SM || {}; if (!window.SM.captcha) window.SM.captcha = 'ysc1_ZfWJ3VHiWg9C9ineSJ2zQg5F0SezUncxTKVlcBod7870f819';
-/* защита конверсий от ботов: живые действия, время заполнения, ловушка; цели phone и lead — один раз за визит */
+/* dmG и dmPost — тот же код, что в domilia.ru/assets/zayavka.js */
+/* живые действия и ловушка для ботов; цели phone и lead — один раз за визит */
 window.dmG = window.dmG || (function(){ var H = { t0:Date.now(), n:0 };
   ['pointerdown','keydown','touchstart','wheel'].forEach(function(ev){ document.addEventListener(ev, function(e){ if (e.isTrusted) H.n++; }, { passive:true, capture:true }); });
   document.addEventListener('focusin', function(e){ var f = e.target && e.target.form; if (f && !f.dataset.t0) f.dataset.t0 = String(Date.now()); }, true);
-  function bot(f){ if (f && f.dataset.t0) H.ft = +f.dataset.t0; if (navigator.webdriver) return 'webdriver'; if (H.n < 2) return 'noact';
-    if (f){ var hp = f.querySelector('input[name=_honey], input[name=website]'); if (hp && hp.value) return 'honey'; var t = +(f.dataset.t0 || 0); if (!t || Date.now() - t < 2500) return 'fast'; } return ''; }
+  /* Блокируем только автоматический браузер. Быстрое заполнение не признак бота: номер подставляет сам браузер. Остальные признаки уходят на сервер, решает он и проверка «Я не робот». */
+  function bot(){ return navigator.webdriver ? 'webdriver' : ''; }
+  function flags(f){ var L = [], hp = f && f.querySelector('input[name=_honey], input[name=website], input[name=company_site]'), t = +(f && f.dataset.t0 || 0); if (t) H.ft = t;
+    if (hp && hp.value) L.push('honey'); if (H.n < 2) L.push('noact'); if (!t || Date.now() - t < 2500) L.push('fast'); return L; }
   function once(k){ try { if (sessionStorage.getItem('dm_g_' + k)) return false; sessionStorage.setItem('dm_g_' + k, '1'); } catch(e){} return true; }
   function ok(e){ return !!(e && e.isTrusted) && !navigator.webdriver && H.n >= 1; }
   function thanks(){ try { sessionStorage.setItem('dm_lead_ok', String(Date.now())); } catch(e){} }
+  /* «8 912…», «912…» и «+7 912…» после автозаполнения — один вид; пустая строка — номер неполный */
+  function phone(v){ var d = String(v || '').replace(/\D/g, ''); if (d.length === 10) d = '7' + d; if (d.length === 11 && d[0] === '8') d = '7' + d.slice(1); return /^7\d{10}$/.test(d) ? '+7 (' + d.slice(1, 4) + ') ' + d.slice(4, 7) + '-' + d.slice(7, 9) + '-' + d.slice(9) : ''; }
   /* подпись заявки для сервера (api/src/leadsig.js): FNV-1a от телефона и времени начала заполнения */
-  function sign(phone){ var t = H.ft || H.t0, str = String(phone || '').replace(/\D/g, '') + '|' + t + '|dm26', h = 0x811c9dc5; for (var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return { _t:String(t), _n:String(H.n), _k:h.toString(36), _cap:String(window.__dmTk || '') }; }
-  return { bot:bot, once:once, ok:ok, thanks:thanks, sign:sign }; })();
+  function sign(phone){ var t = H.ft || H.t0, str = String(phone || '').replace(/\D/g, '') + '|' + t + '|dm26', h = 0x811c9dc5; for (var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return { _t:String(t), _d:String(Date.now() - t), _n:String(H.n), _k:h.toString(36), _cap:String(window.__dmTk || '') }; }
+  /* номер отправки: повтор той же формы с тем же телефоном не создаёт вторую заявку */
+  function id(f, ph){ var k = String(ph).replace(/\D/g, ''), d = f ? f.dataset : {}; if (!d.lid || d.lidp !== k){ d.lid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); d.lidp = k; } return d.lid; }
+  return { bot:bot, flags:flags, once:once, ok:ok, thanks:thanks, phone:phone, sign:sign, id:id }; })();
+/* Отправка в CRM. Успех — только ответ сервера { ok:true, saved:true } после записи заявки в базу.
+   Результат: { ok, review, err }: review — сохранена, но похожа на спам, конверсией не считаем; err — offline, timeout, net или код ответа. */
+window.dmPost = window.dmPost || function(url, fields){
+  if (!url) return Promise.resolve({ ok:false, err:'нет адреса' });
+  if (navigator.onLine === false) return Promise.resolve({ ok:false, err:'offline' });
+  var fd = new URLSearchParams(); Object.keys(fields).forEach(function(k){ if (fields[k] != null && fields[k] !== '') fd.append(k, fields[k]); });
+  function go(left){
+    var ac = window.AbortController ? new AbortController() : null, tm, late = new Promise(function(r){ tm = setTimeout(function(){ r({ ok:false, err:'timeout' }); if (ac) ac.abort(); }, 12000); });
+    var req = fetch(url, { method:'POST', body:fd, keepalive:true, headers:{ 'Accept':'application/json' }, signal:ac ? ac.signal : undefined }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){
+      return r.ok && j && j.ok === true && j.saved !== false ? { ok:true, review:!!j.review } : { ok:false, err:r.status, msg:j && j.error }; }); }).catch(function(){ return { ok:false, err:navigator.onLine === false ? 'offline' : 'net' }; });
+    return Promise.race([req, late]).then(function(r){ clearTimeout(tm);
+      /* сбой связи или сервера — одна тихая попытка; номер заявки прежний, второй записи не будет */
+      return !r.ok && left && (r.err === 'net' || r.err === 'timeout' || r.err >= 500) ? new Promise(function(f){ setTimeout(f, 1200); }).then(function(){ return go(left - 1); }) : r; });
+  }
+  return go(1); };
 window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha, st = 0, q = [];
   /* Яндекс SmartCaptcha, видимая: при отправке формы — окно «Я не робот». token(): null — капча не настроена, '' — окно закрыто, 'x' — скрипт не загрузился, иначе токен */
   function load(){ if (!key || st) return; st = 1;
@@ -68,16 +90,14 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
 
   /* заявка сразу в CRM Домилия Про (адрес задаётся в админке лендинга) */
   var YMID = ''; try { YMID = sessionStorage.getItem('dm_ymid') || ''; } catch(e){}
-  function toCRM(url, d){ if (!url) return Promise.resolve(false); if (YMID) d = Object.assign({}, d, { ymid:YMID }); if (TRK.vid) d = Object.assign({}, d, { dmvid:TRK.vid }); var skip = { _subject:1, _template:1, _captcha:1, _honey:1, 'Имя':1, 'Телефон':1 }, com = [], b = { name:(d['Имя'] && d['Имя'] !== '—') ? d['Имя'] : '', phone:d['Телефон'] || '', page:location.href };
+  function toCRM(url, d, form){ if (!url) return Promise.resolve({ ok:false, err:'нет адреса' }); if (YMID) d = Object.assign({}, d, { ymid:YMID }); if (TRK.vid) d = Object.assign({}, d, { dmvid:TRK.vid }); var skip = { _subject:1, _template:1, _captcha:1, _honey:1, 'Имя':1, 'Телефон':1 }, com = [], b = { name:(d['Имя'] && d['Имя'] !== '—') ? d['Имя'] : '', phone:d['Телефон'] || '', page:location.href };
     Object.keys(d).forEach(function(k){ if (skip[k]) return; if (/^utm_|^yclid$|^ymid$|^dmvid$/.test(k)) { b[k] = d[k]; return; } if (d[k] !== '' && d[k] != null) com.push(k + ': ' + d[k]); });
     try { var u = JSON.parse(sessionStorage.getItem('dm_utm') || '{}'); Object.keys(u).forEach(function(k){ if (!b[k]) b[k] = u[k]; }); } catch(e){}
-    b.comment = com.join('\n'); var fd = new URLSearchParams(); Object.keys(b).forEach(function(k){ if (b[k] != null && b[k] !== '') fd.append(k, b[k]); });
-    /* простая отправка формы: без лишних проверок браузера, не зависит от настроек CORS */
+    b.comment = com.join('\n'); b._id = dmG.id(form, b.phone); b._f = dmG.flags(form).join(',');
     return dmCap.token().then(function(tk){
       if (tk === '') return 'cancel';   /* закрыли окно «Я не робот» */
-      window.__dmTk = tk || ''; var sg = dmG.sign(b.phone); Object.keys(sg).forEach(function(k){ fd.append(k, sg[k]); });
-      var req = fetch(url, { method:'POST', mode:'no-cors', body:fd, keepalive:true }).then(function(){ return true; }).catch(function(){ return false; });
-      return Promise.race([req, new Promise(function(res){ setTimeout(function(){ res(false); }, 5000); })]); }); }
+      window.__dmTk = tk || ''; var sg = dmG.sign(b.phone); Object.keys(sg).forEach(function(k){ b[k] = sg[k]; });
+      return dmPost(url, b); }); }
 
   /* метки рекламы: запоминаем на время визита и отправляем с заявкой */
   var UTM = {};
@@ -180,7 +200,8 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
     });
     f.consent.addEventListener('change', function(){ if (f.consent.checked) $('.cons', f).classList.remove('need'); });
     f.addEventListener('submit', function(e){
-      e.preventDefault(); msg.className = 'lf-msg';
+      e.preventDefault(); if (btn.disabled) return; msg.className = 'lf-msg';
+      var full = dmG.phone(ph.value); if (full) ph.value = full;   /* автозаполнение без события ввода */
       var d = ph.value.replace(/\D/g, '');
       if (d.length < 11){ msg.textContent = 'Введите номер телефона полностью.'; ph.focus(); return; }
       if (!phoneOk(d)){ msg.textContent = 'Проверьте номер — похоже, в нём ошибка.'; ph.focus(); return; }
@@ -196,22 +217,23 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
       var data = Object.assign({ _subject:'Заявка с remont.domilia.ru — ' + title, _template:'table', _captcha:'false', _honey:'',
         'Заявка':title, 'Телефон':ph.value, 'Имя':f.name.value.trim() || '—', 'Страница':location.href, 'Откуда пришёл':ref,
         'Время на сайте':Math.round((Date.now() - T0) / 1000) + ' сек' }, bot ? { 'Проверка':'возможно бот (' + ({ honeypot:'заполнено скрытое поле', webdriver:'автоматический браузер', fast:'слишком быстро', nohuman:'нет движений' })[bot] + ')' } : {}, extra ? extra() : {}, UTM);
-      var crm = toCRM(C.crm, data);
+      var crm = toCRM(C.crm, data, f);
       var mail = C.to ? Promise.race([fetch('https://formsubmit.co/ajax/' + encodeURIComponent(C.to), { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' }, body:JSON.stringify(data), keepalive:true }).then(function(r){ return r.json(); }).catch(function(){ return {}; }), new Promise(function(res){ setTimeout(function(){ res({}); }, 10000); })]) : Promise.resolve({});
       /* CRM приняла — сразу благодарим; почта (запасной канал) досылается в фоне */
-      crm.then(function(okC){ if (okC === 'cancel'){ btn.disabled = false; msg.className = 'lf-msg'; msg.textContent = 'Подтвердите, что вы не робот, — и заявка уйдёт.'; throw 'cancel'; } return okC ? { j:{ success:'true' }, okC:true } : mail.then(function(j){ return { j:j, okC:false }; }); })
+      crm.then(function(okC){ if (okC === 'cancel'){ btn.disabled = false; msg.className = 'lf-msg'; msg.textContent = 'Подтвердите, что вы не робот, — и заявка уйдёт.'; throw 'cancel'; } return okC.ok ? { j:{ success:'true' }, okC:true, review:okC.review } : mail.then(function(j){ return { j:j, okC:false, err:okC.err }; }); })
         .then(function(x){ var j = x.j;
-          if (String(j.success) !== 'true' && !x.okC){ try { console.warn('FormSubmit:', j.message); } catch(e4){} throw (j && j.message) || 'нет ответа'; }
-          TRK.ev('L', title); TRK.now();
+          if (String(j.success) !== 'true' && !x.okC){ try { console.warn('FormSubmit:', j.message); } catch(e4){} throw { err:x.err, message:(j && j.message) || 'нет ответа' }; }
+          var skip = x.review || bot === 'honeypot' || bot === 'webdriver';   /* сервер сохранил, но пометил как спам — Директу конверсию не засчитываем */
+          TRK.ev('L', title); if (TRK.now) TRK.now();
           var log = ls('dm_leads') || []; log.push({ t:Date.now(), p:d }); ls('dm_leads', log);
           try { sessionStorage.setItem('dm_last', JSON.stringify({ title:title, extra:extra ? extra() : null })); } catch(e3){}
           var gone = false, go = function(){ if (!gone){ gone = true; done(f, false); } };
-          try { sessionStorage.setItem('dm_goal', bot ? 'bot' : 'wait'); } catch(e6){}
-          try { if (C.ym && window.ym && !bot) ym(C.ym, 'reachGoal', 'spasibo'); } catch(e8){}   /* та же цель, что на domilia.ru — по ней учится Директ */
-          try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', bot ? 'lp_bot_lead' : 'lead', {}, function(){ try { sessionStorage.setItem('dm_goal', 'ok'); } catch(e7){} go(); }); } catch(e5){}   /* заявку с признаками бота не засчитываем Директу как конверсию */
+          try { sessionStorage.setItem('dm_goal', skip ? 'bot' : 'wait'); } catch(e6){}
+          try { if (C.ym && window.ym && !skip) ym(C.ym, 'reachGoal', 'spasibo'); } catch(e8){}   /* та же цель, что на domilia.ru — по ней учится Директ */
+          try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', skip ? 'lp_bot_lead' : 'lead', {}, function(){ try { sessionStorage.setItem('dm_goal', 'ok'); } catch(e7){} go(); }); } catch(e5){}   /* заявку с признаками бота не засчитываем Директу как конверсию */
           setTimeout(go, 2500);   /* цель «Заявка» успевает уйти в Метрику до перехода на «Спасибо»; если нет — досылаем там */
         })
-        .catch(function(er){ btn.disabled = false; if (er === 'cancel') return; msg.className = 'lf-msg'; msg.innerHTML = 'Не получилось отправить. Позвоните нам: <a href="' + TEL + '">' + esc(PHONE) + '</a>' + (/debug/.test(location.search) ? '<br><small>Причина: ' + esc(er && er.message || er) + '</small>' : ''); });
+        .catch(function(er){ btn.disabled = false; if (er === 'cancel') return; msg.className = 'lf-msg'; msg.innerHTML = (er && er.err === 'offline' ? 'Нет связи, заявка не отправлена. Проверьте интернет и нажмите ещё раз' : 'Не получилось отправить заявку. Нажмите ещё раз') + ' или позвоните: <a href="' + TEL + '">' + esc(PHONE) + '</a>' + (/debug/.test(location.search) ? '<br><small>Причина: ' + esc(er && er.message || er) + '</small>' : ''); });
     });
     return f;
   }
@@ -478,9 +500,9 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
           go.disabled = !(pick.d && pick.s);
           if (b === go && pick.d && pick.s){ go.disabled = true; go.textContent = 'Записываем…';
             var fd = new URLSearchParams({ phone:lastL.p, day:pick.d, slot:pick.s });
-            fetch(C.crm + '/slot', { method:'POST', mode:'no-cors', body:fd, keepalive:true }).catch(function(){}).then(function(){
+            fetch(C.crm + '/slot', { method:'POST', body:fd, keepalive:true }).then(function(r){ return r.json().then(function(j){ if (!r.ok || !j.ok) throw 0; }); }).then(function(){
               goal('lp_slot'); var dt = days.filter(function(x){ return x.iso === pick.d; })[0];
-              box.innerHTML = '<b class="t">Вы записаны на замер ✓</b><p><b>' + esc(dt.t + ', ' + dt.s + ', ' + pick.s) + '</b>. ' + esc(((C.quiz || {}).manager) || 'Менеджер') + ' позвонит, чтобы подтвердить адрес и время.</p>'; }); } });
+              box.innerHTML = '<b class="t">Вы записаны на замер ✓</b><p><b>' + esc(dt.t + ', ' + dt.s + ', ' + pick.s) + '</b>. ' + esc(((C.quiz || {}).manager) || 'Менеджер') + ' позвонит, чтобы подтвердить адрес и время.</p>'; }).catch(function(){ go.disabled = false; go.textContent = 'Записаться на замер'; var er = $('.sl-n', box); if (er) er.innerHTML = 'Время не записалось. Нажмите ещё раз или позвоните: <a href="' + TEL + '">' + esc(PHONE) + '</a>. Сама заявка принята.'; }); } });
       }
     } catch(e){}
   }
