@@ -8,7 +8,7 @@ window.dmG = window.dmG || (function(){ var H = { t0:Date.now(), n:0 };
   /* Блокируем только автоматический браузер. Быстрое заполнение не признак бота: номер подставляет сам браузер. Остальные признаки уходят на сервер, решает он и проверка «Я не робот». */
   function bot(){ return navigator.webdriver ? 'webdriver' : ''; }
   function flags(f){ var L = [], hp = f && f.querySelector('input[name=_honey], input[name=website], input[name=company_site]'), t = +(f && f.dataset.t0 || 0); if (t) H.ft = t;
-    if (hp && hp.value) L.push('honey'); if (H.n < 2) L.push('noact'); if (!t || Date.now() - t < 2500) L.push('fast'); return L; }
+    if (hp && hp.value) L.push('honey'); if (navigator.webdriver) L.push('webdriver'); if (H.n < 2) L.push('noact'); if (!t || Date.now() - t < 2500) L.push('fast'); return L; }
   function once(k){ try { if (sessionStorage.getItem('dm_g_' + k)) return false; sessionStorage.setItem('dm_g_' + k, '1'); } catch(e){} return true; }
   function ok(e){ return !!(e && e.isTrusted) && !navigator.webdriver && H.n >= 1; }
   function thanks(){ try { sessionStorage.setItem('dm_lead_ok', String(Date.now())); } catch(e){} }
@@ -19,7 +19,7 @@ window.dmG = window.dmG || (function(){ var H = { t0:Date.now(), n:0 };
   /* номер отправки: повтор той же формы с тем же телефоном не создаёт вторую заявку */
   function id(f, ph){ var k = String(ph).replace(/\D/g, ''), d = f ? f.dataset : {}; if (!d.lid || d.lidp !== k){ d.lid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); d.lidp = k; } return d.lid; }
   return { bot:bot, flags:flags, once:once, ok:ok, thanks:thanks, phone:phone, sign:sign, id:id }; })();
-/* Отправка в CRM. Успех — только ответ сервера { ok:true, saved:true } после записи заявки в базу.
+/* Отправка в CRM. Успех — строго ответ сервера { ok:true, saved:true } после записи заявки в базу.
    Результат: { ok, review, err }: review — сохранена, но похожа на спам, конверсией не считаем; err — offline, timeout, net или код ответа. */
 window.dmPost = window.dmPost || function(url, fields){
   if (!url) return Promise.resolve({ ok:false, err:'нет адреса' });
@@ -28,7 +28,7 @@ window.dmPost = window.dmPost || function(url, fields){
   function go(left){
     var ac = window.AbortController ? new AbortController() : null, tm, late = new Promise(function(r){ tm = setTimeout(function(){ r({ ok:false, err:'timeout' }); if (ac) ac.abort(); }, 12000); });
     var req = fetch(url, { method:'POST', body:fd, keepalive:true, headers:{ 'Accept':'application/json' }, signal:ac ? ac.signal : undefined }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){
-      return r.ok && j && j.ok === true && j.saved !== false ? { ok:true, review:!!j.review } : { ok:false, err:r.status, msg:j && j.error }; }); }).catch(function(){ return { ok:false, err:navigator.onLine === false ? 'offline' : 'net' }; });
+      return r.ok && j && j.ok === true && j.saved === true ? { ok:true, review:!!j.review, again:!!j.again } : { ok:false, err:r.status, msg:j && j.error }; }); }).catch(function(){ return { ok:false, err:navigator.onLine === false ? 'offline' : 'net' }; });
     return Promise.race([req, late]).then(function(r){ clearTimeout(tm);
       /* сбой связи или сервера — одна тихая попытка; номер заявки прежний, второй записи не будет */
       return !r.ok && left && (r.err === 'net' || r.err === 'timeout' || r.err >= 500) ? new Promise(function(f){ setTimeout(f, 1200); }).then(function(){ return go(left - 1); }) : r; });
@@ -220,18 +220,22 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
       var crm = toCRM(C.crm, data, f);
       var mail = C.to ? Promise.race([fetch('https://formsubmit.co/ajax/' + encodeURIComponent(C.to), { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' }, body:JSON.stringify(data), keepalive:true }).then(function(r){ return r.json(); }).catch(function(){ return {}; }), new Promise(function(res){ setTimeout(function(){ res({}); }, 10000); })]) : Promise.resolve({});
       /* CRM приняла — сразу благодарим; почта (запасной канал) досылается в фоне */
-      crm.then(function(okC){ if (okC === 'cancel'){ btn.disabled = false; msg.className = 'lf-msg'; msg.textContent = 'Подтвердите, что вы не робот, — и заявка уйдёт.'; throw 'cancel'; } return okC.ok ? { j:{ success:'true' }, okC:true, review:okC.review } : mail.then(function(j){ return { j:j, okC:false, err:okC.err }; }); })
+      crm.then(function(okC){ if (okC === 'cancel'){ btn.disabled = false; msg.className = 'lf-msg'; msg.textContent = 'Подтвердите, что вы не робот, — и заявка уйдёт.'; throw 'cancel'; } return okC.ok ? { j:{ success:'true' }, okC:true, review:okC.review, again:okC.again } : mail.then(function(j){ return { j:j, okC:false, err:okC.err }; }); })
         .then(function(x){ var j = x.j;
           if (String(j.success) !== 'true' && !x.okC){ try { console.warn('FormSubmit:', j.message); } catch(e4){} throw { err:x.err, message:(j && j.message) || 'нет ответа' }; }
-          var skip = x.review || bot === 'honeypot' || bot === 'webdriver';   /* сервер сохранил, но пометил как спам — Директу конверсию не засчитываем */
-          TRK.ev('L', title); if (TRK.now) TRK.now();
+          /* одна заявка — одна цель: lead — в CRM и без признаков спама, lead_mail — приняла только почта, bot — сохранена на проверку, again — повтор той же заявки */
+          var kind = x.review || bot === 'honeypot' || bot === 'webdriver' ? 'bot' : !x.okC ? 'mail' : x.again ? 'again' : 'lead';
+          if (kind === 'lead') TRK.ev('L', title); if (TRK.now) TRK.now();
           var log = ls('dm_leads') || []; log.push({ t:Date.now(), p:d }); ls('dm_leads', log);
           try { sessionStorage.setItem('dm_last', JSON.stringify({ title:title, extra:extra ? extra() : null })); } catch(e3){}
-          var gone = false, go = function(){ if (!gone){ gone = true; done(f, false); } };
-          try { sessionStorage.setItem('dm_goal', skip ? 'bot' : 'wait'); } catch(e6){}
-          try { if (C.ym && window.ym && !skip) ym(C.ym, 'reachGoal', 'spasibo'); } catch(e8){}   /* та же цель, что на domilia.ru — по ней учится Директ */
-          try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', skip ? 'lp_bot_lead' : 'lead', {}, function(){ try { sessionStorage.setItem('dm_goal', 'ok'); } catch(e7){} go(); }); } catch(e5){}   /* заявку с признаками бота не засчитываем Директу как конверсию */
-          setTimeout(go, 2500);   /* цель «Заявка» успевает уйти в Метрику до перехода на «Спасибо»; если нет — досылаем там */
+          if (kind === 'bot' || kind === 'mail'){ goal(kind === 'bot' ? 'lp_bot_lead' : 'lead_mail'); done(f, true); return; }   /* без страницы «Спасибо»: её открытие тоже считают конверсией */
+          if (kind === 'again'){ done(f, false); return; }
+          /* цель успевает уйти до перехода. Если Метрика к переходу так и не загрузилась, цели ушли бы в никуда — досылаем их один раз на «Спасибо» */
+          var gone = false, go = function(){ if (gone) return; gone = true; try { if (sessionStorage.getItem('dm_goal') !== 'ok') sessionStorage.setItem('dm_goal', C.ym && window['yaCounter' + C.ym] ? 'ok' : 'wait'); } catch(e6){} done(f, false); };
+          try { sessionStorage.removeItem('dm_goal'); sessionStorage.setItem('dm_ty', '1'); } catch(e9){}
+          try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', 'spasibo'); } catch(e8){}   /* та же цель, что на domilia.ru — по ней учится Директ */
+          try { if (C.ym && window.ym) ym(C.ym, 'reachGoal', 'lead', {}, function(){ try { sessionStorage.setItem('dm_goal', 'ok'); } catch(e7){} go(); }); } catch(e5){}
+          setTimeout(go, 2500);
         })
         .catch(function(er){ btn.disabled = false; if (er === 'cancel') return; msg.className = 'lf-msg'; msg.innerHTML = (er && er.err === 'offline' ? 'Нет связи, заявка не отправлена. Проверьте интернет и нажмите ещё раз' : 'Не получилось отправить заявку. Нажмите ещё раз') + ' или позвоните: <a href="' + TEL + '">' + esc(PHONE) + '</a>' + (/debug/.test(location.search) ? '<br><small>Причина: ' + esc(er && er.message || er) + '</small>' : ''); });
     });
@@ -472,9 +476,9 @@ window.dmCap = window.dmCap || (function(){ var key = (window.SM || {}).captcha,
 
   /* ---------- страница «Спасибо» ---------- */
   if (C.page === 'thanks'){
-    goal('lp_thanks');
+    try { if (sessionStorage.getItem('dm_ty') === '1'){ sessionStorage.removeItem('dm_ty'); goal('lp_thanks'); } } catch(e){}   /* один раз и только после подтверждённой заявки */
     /* Метрика не подтвердила цель «Заявка» до перехода — досылаем один раз здесь */
-    try { if (sessionStorage.getItem('dm_goal') === 'wait'){ sessionStorage.setItem('dm_goal', 'ok'); setTimeout(function(){ try { window.ym && ym(C.ym, 'reachGoal', 'lead'); } catch(e){} }, 800); } } catch(e){}
+    try { if (sessionStorage.getItem('dm_goal') === 'wait'){ sessionStorage.setItem('dm_goal', 'ok'); setTimeout(function(){ try { window.ym && ym(C.ym, 'reachGoal', 'lead'); window.ym && ym(C.ym, 'reachGoal', 'spasibo'); } catch(e){} }, 800); } } catch(e){}
     try {
       var last = JSON.parse(sessionStorage.getItem('dm_last') || 'null'), sum = $('#sum');
       if (last && last.extra && sum){
